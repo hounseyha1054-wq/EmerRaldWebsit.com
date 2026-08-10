@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { loginWithGoogle } from '../lib/appwrite';
 import { toast } from 'react-toastify';
 
 const AuthModal = ({ onClose }) => {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'signup'
+  const [mode, setMode] = useState('login'); 
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
@@ -154,10 +155,10 @@ const AuthModal = ({ onClose }) => {
             <div className="flex-1 h-px bg-zinc-800" />
           </div>
 
-          {/* Google placeholder — wire up later */}
+          {/* Google — Appwrite OAuth */}
           <button
             type="button"
-            onClick={() => toast.info('Google sign-in coming soon!')}
+            onClick={loginWithGoogle}
             className="w-full py-3.5 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-zinc-600 text-white text-xs font-bold tracking-widest rounded-xl transition-all flex items-center justify-center gap-3"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden>
