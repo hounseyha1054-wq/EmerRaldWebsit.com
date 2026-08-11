@@ -3,24 +3,32 @@ import { useNavigate } from 'react-router-dom';
 import { getAppwriteUser } from '../lib/appwrite';
 import { useAuth } from '../context/AuthContext';
 
-/**
- * Appwrite redirects the user here after a successful Google OAuth login.
- * We read the Appwrite session, build a user object, and store it in AuthContext.
- */
 const OAuthCallback = () => {
   const navigate = useNavigate();
   const { loginWithAppwrite } = useAuth();
 
   useEffect(() => {
     const finish = async () => {
-      const appwriteUser = await getAppwriteUser();
+      let appwriteUser = null;
+
+      // Retry a few times (session cookie can be slightly delayed)
+      for (let i = 0; i < 5; i++) {
+        appwriteUser = await getAppwriteUser();
+        if (appwriteUser) break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+
       if (appwriteUser) {
         await loginWithAppwrite(appwriteUser);
+      } else {
+        console.error('OAuth succeeded but no Appwrite session found');
       }
+
       navigate('/', { replace: true });
     };
+
     finish();
-  }, []);
+  }, [navigate, loginWithAppwrite]);
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
