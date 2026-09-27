@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCookies } from '../context/CookieContext';
 import { useCart } from '../context/CartContext';
-import { toast } from 'react-toastify';
+import { useNotification } from '../context/NotificationContext';
 
 const MenuDetailModal = ({ product, onClose, onAuthRequired }) => {
   const { isLoggedIn } = useAuth();
   const { accepted } = useCookies();
   const { addItem, items } = useCart();
+  const notify = useNotification();
   const [qty, setQty] = useState(1);
 
   if (!product) return null;
@@ -16,7 +17,7 @@ const MenuDetailModal = ({ product, onClose, onAuthRequired }) => {
 
   const handleAddToCart = () => {
     if (!accepted) {
-      toast.warn('Please accept cookies to continue.');
+      notify.warning('Please accept cookies to continue.');
       return;
     }
     if (!isLoggedIn) {
@@ -24,7 +25,7 @@ const MenuDetailModal = ({ product, onClose, onAuthRequired }) => {
       return;
     }
     for (let i = 0; i < qty; i++) addItem(product);
-    toast.success(`${product.name} added to cart!`);
+    notify.success(`${product.name} added to cart!`);
     onClose();
   };
 

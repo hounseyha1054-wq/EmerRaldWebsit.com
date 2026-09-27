@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
-import { toast } from 'react-toastify';
+import { useNotification } from './NotificationContext';
 import { Url_backend } from '../App';
 import { getAppwriteUser, logoutAppwrite } from '../lib/appwrite';
 
@@ -21,6 +21,7 @@ const readStorage = () => {
 const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(readStorage().token);
   const [user,  setUser]  = useState(readStorage().user);
+  const notify = useNotification();
 
   /* On mount — check if there's an active Appwrite session (e.g. after OAuth redirect) */
   useEffect(() => {
@@ -64,13 +65,13 @@ const AuthProvider = ({ children }) => {
       const res = await axios.post(`${Url_backend}/api/user/register`, { name, email, password });
       if (res.data.success) {
         persist(res.data.token, res.data.user);
-        toast.success('Welcome to Emerald Bistro!');
+        notify.success('Welcome to Emerald Bistro!');
         return true;
       }
-      toast.error(res.data.message);
+      notify.error(res.data.message);
       return false;
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed');
+      notify.error(err.response?.data?.message || 'Registration failed');
       return false;
     }
   }, []);
@@ -81,13 +82,13 @@ const AuthProvider = ({ children }) => {
       const res = await axios.post(`${Url_backend}/api/user/login`, { email, password });
       if (res.data.success) {
         persist(res.data.token, res.data.user);
-        toast.success(`Welcome back, ${res.data.user.name}!`);
+        notify.success(`Welcome back, ${res.data.user.name}!`);
         return true;
       }
-      toast.error(res.data.message);
+      notify.error(res.data.message);
       return false;
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Login failed');
+      notify.error(err.response?.data?.message || 'Login failed');
       return false;
     }
   }, []);
@@ -101,7 +102,7 @@ const AuthProvider = ({ children }) => {
       provider: 'google',
     };
     persist('appwrite_session', u);
-    toast.success(`Welcome, ${u.name}!`);
+    notify.success(`Welcome, ${u.name}!`);
   }, []);
 
   /* ── logout (handles both email/password and Google) ── */
@@ -110,7 +111,7 @@ const AuthProvider = ({ children }) => {
       await logoutAppwrite();
     }
     clear();
-    toast.success('Signed out successfully');
+    notify.success('Signed out successfully');
   }, [user]);
 
   return (

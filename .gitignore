@@ -1,0 +1,8 @@
+# Secrets and local environment configuration
+.env
+.env.*
+!.env.example
+
+# Generated files
+node_modules/
+dist/

@@ -7,19 +7,22 @@ import MenuContextProvider from './context/Menucontext.jsx';
 import AuthProvider from './context/AuthContext.jsx';
 import CartProvider from './context/CartContext.jsx';
 import CookieProvider from './context/CookieContext.jsx';
+import NotificationProvider from './context/NotificationContext.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <CookieProvider>
-        <AuthProvider>
-          <CartProvider>
-            <MenuContextProvider>
-              <App />
-            </MenuContextProvider>
-          </CartProvider>
-        </AuthProvider>
-      </CookieProvider>
+      <NotificationProvider>
+        <CookieProvider>
+          <AuthProvider>
+            <CartProvider>
+              <MenuContextProvider>
+                <App />
+              </MenuContextProvider>
+            </CartProvider>
+          </AuthProvider>
+        </CookieProvider>
+      </NotificationProvider>
     </BrowserRouter>
   </StrictMode>
 );

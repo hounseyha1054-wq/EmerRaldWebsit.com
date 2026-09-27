@@ -1,6 +1,6 @@
 import React, { createContext, useState } from "react";
 
-import {toast} from "react-toastify"
+import { useNotification } from "./NotificationContext";
 export const MenuContext = createContext()
 import { Url_backend } from "../App";
 import axios from "axios";
@@ -8,6 +8,7 @@ import { useEffect } from "react";
 
 const MenuContextProvider=({children})=>{
     const [products,setproduct] = useState([])
+    const notify = useNotification()
 
     const getProductdata = async () => {
     try {
@@ -19,7 +20,7 @@ const MenuContextProvider=({children})=>{
         
 
     } catch (error) {
-        toast.error(
+        notify.error(
             error.response?.data?.message || "Error fetching product data"
         );
     }

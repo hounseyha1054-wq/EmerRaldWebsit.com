@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FaFacebook, FaInstagram, FaYoutube, FaTwitter } from 'react-icons/fa';
 import { MdLocationOn, MdAccessTime, MdPhone, MdEmail } from 'react-icons/md';
 import axios from 'axios';
-import { toast } from 'react-toastify';
+import { useNotification } from '../context/NotificationContext';
 import { Url_backend } from '../App';
 import { useAuth } from '../context/AuthContext';
 import { useCookies } from '../context/CookieContext';
@@ -10,6 +10,7 @@ import { useCookies } from '../context/CookieContext';
 const ReservationForm = ({ onAuthRequired }) => {
   const { isLoggedIn, token, user } = useAuth();
   const { accepted } = useCookies();
+  const notify = useNotification();
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -36,11 +37,11 @@ const ReservationForm = ({ onAuthRequired }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!accepted) { toast.warn('Please accept cookies first.'); return; }
+    if (!accepted) { notify.warning('Please accept cookies first.'); return; }
     if (!isLoggedIn) { onAuthRequired(); return; }
     const { name, email, phone, date, time, guests } = form;
     if (!name || !email || !phone || !date) {
-      toast.error('Please fill in all required fields');
+      notify.error('Please fill in all required fields');
       return;
     }
     setLoading(true);
@@ -51,13 +52,13 @@ const ReservationForm = ({ onAuthRequired }) => {
         { headers: { token } }
       );
       if (response.data.success) {
-        toast.success(response.data.message || 'Reservation confirmed!');
+        notify.success(response.data.message || 'Reservation confirmed!');
         setForm({ name: '', email: '', phone: '', date: '', time: '9:00 AM - 10:00 AM', guests: '1' });
       } else {
-        toast.error(response.data.message || 'Something went wrong');
+        notify.error(response.data.message || 'Something went wrong');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Error making reservation. Please try again.');
+      notify.error(err.response?.data?.message || 'Error making reservation. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -151,7 +152,7 @@ const ReservationForm = ({ onAuthRequired }) => {
                     value={form.phone}
                     onChange={update('phone')}
                     type="tel"
-                    placeholder="+855 12 345 678"
+                    placeholder="+855 16903850"
                     required
                     className={inputClass}
                   />
@@ -261,7 +262,7 @@ const ReservationForm = ({ onAuthRequired }) => {
                   </div>
                   <div>
                     <p className="text-emerald-200 text-xs tracking-widest font-bold uppercase mb-1">Phone</p>
-                    <p className="text-white font-medium">+855 12 345 678</p>
+                    <p className="text-white font-medium">+855 16903850</p>
                   </div>
                 </div>
 

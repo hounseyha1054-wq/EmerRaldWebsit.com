@@ -85,141 +85,142 @@ const ListMenu = ({ token }) => {
     );
   }
 
-  
   return (
-    <div className="py-6 px-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Menu List</h1>
-        <p className="text-sm text-gray-500 mt-1">{list.length} item{list.length !== 1 ? 's' : ''} total</p>
-      </div>
-
-      {/* Search + Filter */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <MdSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xl" />
+    <div className="min-h-full bg-gray-50 p-6 lg:p-8">
+      {/* Header row */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Menu</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{list.length} item{list.length !== 1 ? 's' : ''} total</p>
+        </div>
+        <div className="relative w-64">
+          <MdSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-lg" />
           <input
             type="text"
             placeholder="Search menu items..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+            className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl bg-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
           />
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-                activeCategory === cat
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white border border-gray-200 text-gray-600 hover:bg-emerald-50 hover:text-emerald-700'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
         </div>
       </div>
 
-      {/* Empty State */}
+      {/* Category chips */}
+      <div className="flex gap-2 overflow-x-auto pb-1 mb-6">
+        {CATEGORIES.map(cat => (
+          <button
+            key={cat}
+            onClick={() => setActiveCategory(cat)}
+            className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              activeCategory === cat
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-white border border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-700'
+            }`}
+          >
+            {cat}
+            <span className={`text-xs ${activeCategory === cat ? 'text-emerald-200' : 'text-gray-400'}`}>
+              {cat === 'All' ? list.length : list.filter(i => i.category === cat).length}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Empty state */}
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center justify-center py-20 text-gray-400">
-          <MdRestaurantMenu className="text-6xl mb-4" />
-          <p className="text-lg font-medium">
+        <div className="flex flex-col items-center justify-center py-24 text-gray-400">
+          <MdRestaurantMenu className="text-6xl mb-4 text-gray-300" />
+          <p className="text-lg font-medium text-gray-500">
             {list.length === 0 ? 'No menu items yet' : 'No items match your search'}
           </p>
-          <p className="text-sm">
+          <p className="text-sm mt-1">
             {list.length === 0
               ? 'Add menu items from the Add Menu page.'
               : 'Try a different search term or category.'}
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          {/* Table Header */}
-          <div className="grid grid-cols-6 text-xs font-semibold uppercase text-gray-500 bg-gray-50 px-4 py-3 border-b border-gray-100">
-            <p className="col-span-1">Image</p>
-            <p className="col-span-2">Name</p>
-            <p>Category</p>
-            <p>Price</p>
-            <p>Actions</p>
-          </div>
-
-          {/* Table Rows */}
-          <div className="divide-y divide-gray-50">
-            {filtered.map((item) => (
-              <div
-                key={item._id}
-                className="grid grid-cols-6 items-center px-4 py-3 hover:bg-gray-50 transition-colors"
-              >
-                <div className="col-span-1">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="w-14 h-14 object-cover rounded-xl"
-                  />
-                </div>
-                <p className="col-span-2 font-medium text-gray-800">{item.name}</p>
-                <span className="inline-block bg-indigo-50 text-indigo-700 text-xs font-semibold px-2 py-1 rounded-full w-fit">
+        /* Product grid */
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filtered.map((item) => (
+            <div
+              key={item._id}
+              className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow group"
+            >
+              {/* Image */}
+              <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <span className="absolute top-2 left-2 bg-white/90 backdrop-blur-sm text-xs font-semibold text-gray-700 px-2 py-0.5 rounded-full">
                   {item.category}
                 </span>
-                <p className="font-semibold text-gray-800">${item.price}</p>
+              </div>
+
+              {/* Card body */}
+              <div className="p-3">
+                <h3 className="font-semibold text-gray-800 text-sm leading-snug line-clamp-2 mb-1">
+                  {item.name}
+                </h3>
+                <p className="text-emerald-600 font-bold text-base mb-3">${item.price}</p>
+
+                {/* Actions */}
                 <div className="flex gap-2">
                   <button
                     onClick={() => openEditForm(item)}
-                    className="flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-semibold rounded-lg transition-colors"
                   >
-                    <MdEdit className="text-base" />
-                    Edit
+                    <MdEdit /> Edit
                   </button>
                   <button
                     onClick={() => deleteProduct(item._id)}
-                    className="flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-red-50 hover:bg-red-100 text-red-500 text-xs font-semibold rounded-lg transition-colors"
                   >
-                    <MdDelete className="text-base" />
-                    Delete
+                    <MdDelete /> Delete
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       )}
 
       {/* Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
             <h2 className="text-xl font-bold text-gray-800 mb-5">Edit Product</h2>
             <form onSubmit={handleUpdate} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Product Name</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Product Name</label>
                 <input
                   type="text"
                   value={editingProduct.name}
                   onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                  className="w-full border border-gray-200 px-3 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                   required
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Price ($)</label>
-                <input
-                  type="number"
-                  value={editingProduct.price}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
-                  className="w-full border border-gray-200 px-3 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  required
-                />
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Price (USD)</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">$</span>
+                  <input
+                    type="number"
+                    value={editingProduct.price}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
+                    className="w-full pl-7 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    required
+                  />
+                </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Category</label>
                 <select
                   value={editingProduct.category}
                   onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
-                  className="w-full border border-gray-200 px-3 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full border border-gray-200 px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent bg-white"
                 >
                   {CATEGORIES.filter(c => c !== 'All').map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -229,14 +230,14 @@ const ListMenu = ({ token }) => {
               <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition-colors"
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
                 >
                   Save Changes
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl transition-colors"
+                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl text-sm transition-colors"
                 >
                   Cancel
                 </button>
