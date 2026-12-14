@@ -1,34 +1,67 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getAppwriteUser } from '../lib/appwrite';
+import { useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { completeOAuthLogin, getAppwriteUser } from '../lib/appwrite';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
+
+/* Appwrite adds ?error={"message":...,"type":...,"code":...} on failure */
+const readOAuthError = (raw) => {
+  if (!raw) return '';
+  try {
+    return JSON.parse(raw).message || raw;
+  } catch {
+    return raw;
+  }
+};
 
 const OAuthCallback = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { loginWithAppwrite } = useAuth();
+  const notify = useNotification();
+  const started = useRef(false);
 
   useEffect(() => {
+    // The secret can be used once only, so never run this twice
+    // (React StrictMode runs effects twice in development).
+    if (started.current) return;
+    started.current = true;
+
     const finish = async () => {
-      let appwriteUser = null;
+      const userId = params.get('userId');
+      const secret = params.get('secret');
+      const oauthError = readOAuthError(params.get('error'));
 
-      // Retry a few times (session cookie can be slightly delayed)
-      for (let i = 0; i < 5; i++) {
-        appwriteUser = await getAppwriteUser();
-        if (appwriteUser) break;
-        await new Promise((r) => setTimeout(r, 300));
-      }
+      try {
+        let appwriteUser = null;
 
-      if (appwriteUser) {
-        await loginWithAppwrite(appwriteUser);
-      } else {
-        console.error('OAuth succeeded but no Appwrite session found');
+        if (userId && secret) {
+          appwriteUser = await completeOAuthLogin(userId, secret);
+        } else if (!oauthError) {
+          // Opened without OAuth parameters — reuse a session if one exists.
+          appwriteUser = await getAppwriteUser();
+        }
+
+        if (appwriteUser) {
+          await loginWithAppwrite(appwriteUser);
+        } else {
+          console.error('Google sign-in failed:', oauthError || 'no session returned');
+          notify.error(
+            oauthError
+              ? `Google sign-in failed: ${oauthError}`
+              : 'Google sign-in was not completed. Please try again.'
+          );
+        }
+      } catch (err) {
+        console.error('Google sign-in failed:', err);
+        notify.error(`Google sign-in failed: ${err?.message || 'please try again.'}`);
       }
 
       navigate('/', { replace: true });
     };
 
     finish();
-  }, [navigate, loginWithAppwrite]);
+  }, [params, navigate, loginWithAppwrite, notify]);
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center">

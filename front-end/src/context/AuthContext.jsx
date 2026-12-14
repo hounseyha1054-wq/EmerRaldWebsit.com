@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect } from 'rea
 import axios from 'axios';
 import { useNotification } from './NotificationContext';
 import { Url_backend } from '../App';
-import { getAppwriteUser, logoutAppwrite } from '../lib/appwrite';
+import { getAppwriteUser, hasAppwriteSession, logoutAppwrite } from '../lib/appwrite';
 
 export const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
@@ -23,10 +23,22 @@ const AuthProvider = ({ children }) => {
   const [user,  setUser]  = useState(readStorage().user);
   const notify = useNotification();
 
-  /* On mount — check if there's an active Appwrite session (e.g. after OAuth redirect) */
+  /* On mount — sync with the Appwrite session (Google sign-in) */
   useEffect(() => {
     const checkAppwrite = async () => {
+      if (token === 'appwrite_session') {
+        // Signed in with Google earlier: sign out here if that session has
+        // expired or was revoked. Unknown (offline) leaves things as they are.
+        if ((await hasAppwriteSession()) === false) {
+          setToken('');
+          setUser(null);
+          localStorage.removeItem('eb_token');
+          localStorage.removeItem('eb_user');
+        }
+        return;
+      }
       if (token) return;                      // already logged in via email/password
+      if (window.location.pathname === '/oauth-callback') return; // handled there
       const appwriteUser = await getAppwriteUser();
       if (appwriteUser) {
         const u = {
