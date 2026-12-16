@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { isValidObjectId } from "mongoose";
 import Product from "../model/product.js";
 import Order from "../model/orderModel.js";
+import { notifyNewOrder } from "../config/telegram.js";
 
 const sandboxBaseUrl = "https://checkout-sandbox.payway.com.kh";
 const productionBaseUrl = "https://checkout.payway.com.kh";
@@ -403,6 +404,9 @@ const createPaymentQr = async (req, res) => {
       amount,
       currency: "USD",
     });
+
+    // Tell the owner on Telegram. Never fails the request (see config/telegram.js).
+    await notifyNewOrder(order);
 
     const { firstname, lastname } = splitName(customer.name);
 
