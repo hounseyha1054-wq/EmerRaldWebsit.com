@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { FiCheck, FiCopy, FiDownload, FiX } from 'react-icons/fi';
 import { Url_backend } from '../App';
 import abaQrImage from '../assets/assets/aba-qr.png';
+import { formatPrice } from '../lib/format';
 
 /**
- * PaymentQRModal
+ * PaymentQRModal — pay an order with the restaurant's ABA KHQR code.
+ *
+ * Opens straight on the QR code. On a computer the customer scans it with
+ * their phone; on a phone they save the image and open it from the ABA app
+ * (Scan → choose from gallery).
  *
  * Props:
  *   open       {boolean}   Whether the modal is visible
@@ -12,34 +18,38 @@ import abaQrImage from '../assets/assets/aba-qr.png';
  *   items      {array}     Cart items [{ product, qty }]
  *   total      {number}    Order total in USD
  *   customer   {object}    { id, name, email }
- *   onSuccess  {function}  Called after payment is confirmed
+ *   onSuccess  {function}  Called after the customer confirms they have paid
  */
+const QR_FILE_NAME = 'emerald-bistro-aba-khqr.png';
+
 const AbaLogo = () => (
-  <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <rect width="32" height="32" rx="8" fill="#C8102E" />
-    <text x="16" y="22" textAnchor="middle" fill="white" fontSize="13" fontWeight="bold" fontFamily="Arial">ABA</text>
+  <svg width="40" height="40" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#005d7e" />
+    <text x="16" y="21" textAnchor="middle" fill="white" fontSize="11" fontWeight="bold" fontFamily="Arial">ABA</text>
+    <rect x="23.5" y="8" width="3" height="4" fill="#e21a1a" />
   </svg>
 );
 
 const Spinner = () => (
-  <svg
-    className="animate-spin h-4 w-4 text-white flex-shrink-0"
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
+  <svg className="animate-spin h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true">
     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
   </svg>
 );
 
-const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) => {
-  const [screen, setScreen] = useState('method');          // 'method' | 'qr' | 'confirmed'
-  const [selectedMethod, setSelectedMethod] = useState(null); // null | 'aba'
-  const [loading, setLoading] = useState(false);
+const STEPS = [
+  'Save the QR code, or scan it with another phone.',
+  'Open ABA Mobile or any KHQR banking app and tap Scan.',
+  'Enter the exact amount shown above and confirm.',
+];
 
-  const successTimerRef = useRef(null);
+const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) => {
+  const [screen, setScreen] = useState('qr'); // 'qr' | 'confirmed'
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const dialogRef = useRef(null);
 
   // Stable refs so effect closures never go stale
@@ -48,44 +58,34 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
   useEffect(() => { onSuccessRef.current = onSuccess; }, [onSuccess]);
   useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
-  // ── Reset state when modal closes ────────────────────────────────────────
+  // ── Start fresh every time the modal opens ───────────────────────────────
 
-  const resetState = useCallback(() => {
-    if (successTimerRef.current) {
-      clearTimeout(successTimerRef.current);
-      successTimerRef.current = null;
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setScreen('qr');
+      setLoading(false);
+      setSaved(false);
+      setCopied(false);
     }
-    setScreen('method');
-    setSelectedMethod(null);
-    setLoading(false);
-  }, []);
+  }
+
+  // ── Auto-close after the confirmed screen ────────────────────────────────
 
   useEffect(() => {
-    if (!open) resetState();
-  }, [open, resetState]);
-
-  // ── Auto-close after confirmed screen ────────────────────────────────────
-
-  useEffect(() => {
-    if (screen !== 'confirmed') return;
-
-    successTimerRef.current = window.setTimeout(() => {
+    if (!open || screen !== 'confirmed') return undefined;
+    const timer = window.setTimeout(() => {
       onSuccessRef.current?.();
       onCloseRef.current?.();
-    }, 2000);
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [open, screen]);
 
-    return () => {
-      if (successTimerRef.current) {
-        clearTimeout(successTimerRef.current);
-        successTimerRef.current = null;
-      }
-    };
-  }, [screen]);
-
-  // ── ESC key + focus trap ─────────────────────────────────────────────────
+  // ── Escape key + focus trap ──────────────────────────────────────────────
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
 
     const prevFocus = document.activeElement;
     const focusTimer = window.setTimeout(() => dialogRef.current?.focus(), 0);
@@ -126,14 +126,58 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
     };
   }, [open]);
 
-  // ── Screen 1 → Screen 2 (no API call yet) ────────────────────────────────
+  // ── Save the QR image to the device ──────────────────────────────────────
 
-  const handleConfirm = () => {
-    if (selectedMethod !== 'aba') return;
-    setScreen('qr');
+  const saveQr = useCallback(async () => {
+    setSaving(true);
+    try {
+      const blob = await (await fetch(abaQrImage)).blob();
+      const file = new File([blob], QR_FILE_NAME, { type: blob.type || 'image/png' });
+
+      // On phones the share sheet offers "Save Image", which puts the QR in
+      // the photo gallery where banking apps can pick it up.
+      const onTouchDevice = window.matchMedia?.('(pointer: coarse)').matches;
+      if (onTouchDevice && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Emerald Bistro — ABA KHQR' });
+          setSaved(true);
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return; // customer closed the share sheet
+          // otherwise fall through to a normal download
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = QR_FILE_NAME;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setSaved(true);
+    } catch {
+      // Last resort: open the image so it can be saved with a long press
+      window.open(abaQrImage, '_blank', 'noopener');
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
+  const amountNumber = typeof total === 'number' ? total : Number(total) || 0;
+
+  const copyAmount = async () => {
+    try {
+      await navigator.clipboard.writeText(amountNumber.toFixed(2));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable — the amount is still shown on screen
+    }
   };
 
-  // ── Screen 2 → "I've Already Paid" ───────────────────────────────────────
+  // ── "I've paid": record the order ────────────────────────────────────────
 
   const handleAlreadyPaid = async () => {
     setLoading(true);
@@ -147,7 +191,7 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
       });
     } catch (error) {
       console.error('Order save failed:', error);
-      // We don't block the user — fall through to confirmed
+      // We don't block the customer after they have paid — fall through
     } finally {
       setLoading(false);
     }
@@ -156,170 +200,140 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
 
   if (!open) return null;
 
-  const amountDisplay =
-    typeof total === 'number' ? total.toFixed(2) : total ?? '0.00';
+  /* Shown above the QR on phones and beside it on wider screens */
+  const header = (
+    <div className="flex items-center gap-3 mb-6 pr-10">
+      <AbaLogo />
+      <div>
+        <p className="text-[11px] font-semibold tracking-[0.3em] text-gold-300 uppercase">ABA PayWay · KHQR</p>
+        <h2 className="font-serif text-2xl text-white leading-tight">Scan to pay</h2>
+      </div>
+    </div>
+  );
+
+  const amount = (
+    <div className="rounded-2xl border border-emerald-700/50 bg-emerald-950/40 px-5 py-4 flex items-center justify-between gap-3 mb-6">
+      <div>
+        <p className="text-emerald-200/70 text-[11px] tracking-[0.2em] font-semibold uppercase">Amount to pay</p>
+        <p className="text-white font-serif text-3xl tabular-nums mt-0.5">{formatPrice(amountNumber)}</p>
+      </div>
+      <button
+        onClick={copyAmount}
+        aria-label="Copy amount"
+        className="shrink-0 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors"
+      >
+        {copied ? <FiCheck /> : <FiCopy />}
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
 
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        onClick={screen === 'method' ? onClose : undefined}
-      />
+      <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm animate-fade-in" aria-hidden="true" />
 
       {/* Dialog */}
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Payment"
+        aria-label="Pay with ABA PayWay"
         tabIndex={-1}
-        className="fixed inset-0 z-[210] flex items-center justify-center px-4 outline-none"
+        className="fixed inset-0 z-[210] flex items-end sm:items-center justify-center sm:px-4 outline-none"
       >
-        <div
-          className="relative w-full max-w-sm rounded-3xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl text-center max-h-[90vh] overflow-y-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="relative w-full sm:max-w-3xl max-h-[94svh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/70 animate-pop-in">
+          <div className="h-1 bg-gradient-to-r from-emerald-600 via-gold-300 to-emerald-600" />
 
-          {/* ── Back arrow (Screen 2 only) ────────────────────────────────── */}
-          {screen === 'qr' && (
-            <button
-              onClick={() => setScreen('method')}
-              aria-label="Back to payment method"
-              className="absolute top-4 left-4 w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all flex items-center justify-center text-sm"
-            >
-              ←
-            </button>
-          )}
-
-          {/* ── Close button (always visible) ────────────────────────────── */}
           <button
             onClick={onClose}
-            aria-label="Close payment dialog"
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all flex items-center justify-center text-sm"
+            aria-label="Close payment"
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all flex items-center justify-center"
           >
-            ×
+            <FiX />
           </button>
 
-          {/* ══════════════════════════════════════════════════════════════
-              SCREEN 1 — Choose Payment Method
-          ══════════════════════════════════════════════════════════════ */}
-          {screen === 'method' && (
-            <>
-              <p className="text-xs font-bold tracking-[0.25em] text-emerald-400 mb-1">CHECKOUT</p>
-              <h2 className="font-serif text-xl text-white mb-1">Choose Payment Method</h2>
-              <p className="text-zinc-400 text-sm mb-6">
-                Order total:{' '}
-                <span className="text-emerald-400 font-bold text-lg">${amountDisplay}</span>
-              </p>
-
-              {/* ABA PayWay card */}
-              <button
-                onClick={() => setSelectedMethod('aba')}
-                className={`w-full flex items-center gap-4 border-2 rounded-2xl p-4 cursor-pointer transition-all text-left mb-4
-                  ${selectedMethod === 'aba'
-                    ? 'border-emerald-500 bg-emerald-950/30'
-                    : 'border-zinc-700 bg-zinc-800/50 hover:border-zinc-500'
-                  }`}
-                aria-pressed={selectedMethod === 'aba'}
-              >
-                <AbaLogo />
-                <div>
-                  <p className="text-white font-semibold text-sm leading-tight">ABA PayWay</p>
-                  <p className="text-zinc-500 text-xs mt-0.5">KHQR · Cards</p>
-                </div>
-                {/* Selection indicator */}
-                <div
-                  className={`ml-auto w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all
-                    ${selectedMethod === 'aba'
-                      ? 'border-emerald-500 bg-emerald-500'
-                      : 'border-zinc-600'
-                    }`}
-                  aria-hidden="true"
-                >
-                  {selectedMethod === 'aba' && (
-                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                      <path d="M1 4l3 3 5-6" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </div>
-              </button>
-
-              {/* Confirm button */}
-              <button
-                onClick={handleConfirm}
-                disabled={!selectedMethod}
-                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-700 disabled:cursor-not-allowed text-white text-xs font-bold tracking-widest rounded-xl transition-all duration-300 shadow-lg shadow-emerald-950/50"
-              >
-                CONFIRM PAYMENT
-              </button>
-            </>
-          )}
-
-          {/* ══════════════════════════════════════════════════════════════
-              SCREEN 2 — Scan & Pay
-          ══════════════════════════════════════════════════════════════ */}
           {screen === 'qr' && (
-            <>
-              <p className="text-xs font-bold tracking-[0.25em] text-emerald-400 mb-1">ABA PAYWAY · KHQR</p>
-              <h2 className="font-serif text-lg text-white mb-3">Scan to Pay</h2>
-
-              {/* Amount — compact pill */}
-              <div className="inline-flex items-center gap-2 bg-emerald-950/50 border border-emerald-800/60 rounded-full px-4 py-1.5 mb-4">
-                <span className="text-zinc-400 text-xs">Total</span>
-                <span className="text-emerald-400 font-bold text-base">${amountDisplay}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2">
+              <div className="sm:hidden px-6 pt-6">
+                {header}
+                {amount}
               </div>
 
-              {/* QR image — smaller, clean border, no white bg wrapper */}
-              <div className="flex justify-center mb-4">
-                <img
-                  src={abaQrImage}
-                  alt="ABA KHQR — scan with ABA Mobile to pay"
-                  className="w-56 h-auto rounded-2xl border border-zinc-700"
-                />
+              {/* QR side */}
+              <div className="sm:bg-zinc-950/60 px-6 pb-2 sm:p-8 flex flex-col items-center justify-center sm:border-r border-zinc-800">
+                <div className="rounded-2xl overflow-hidden bg-white shadow-xl shadow-black/50 w-full max-w-[17rem]">
+                  <img
+                    src={abaQrImage}
+                    alt="ABA KHQR code for Emerald Bistro — scan with ABA Mobile or any KHQR banking app"
+                    className="block w-full h-auto"
+                  />
+                </div>
+
+                <button
+                  onClick={saveQr}
+                  disabled={saving}
+                  className="mt-5 w-full max-w-[17rem] py-3.5 rounded-xl border border-gold-400/50 hover:border-gold-300 bg-gold-400/10 hover:bg-gold-400/15 text-gold-200 text-xs font-bold tracking-[0.18em] transition-all flex items-center justify-center gap-2.5 disabled:opacity-60"
+                >
+                  {saving ? <Spinner /> : saved ? <FiCheck className="text-base" /> : <FiDownload className="text-base" />}
+                  {saved ? 'QR SAVED — SAVE AGAIN' : 'SAVE QR TO PHONE'}
+                </button>
+                <p className="mt-2.5 text-zinc-500 text-[11px] text-center max-w-[17rem] leading-relaxed">
+                  Paying on this phone? Save the QR, then in your bank app tap Scan and choose it from your photos.
+                </p>
               </div>
 
-              {/* Single instruction line */}
-              <p className="text-zinc-500 text-xs mb-5">Open ABA Mobile → Scan → Pay</p>
+              {/* Details side */}
+              <div className="p-6 sm:p-8 flex flex-col">
+                <div className="hidden sm:block">
+                  {header}
+                  {amount}
+                </div>
 
-              {/* I've Already Paid button */}
-              <button
-                onClick={handleAlreadyPaid}
-                disabled={loading}
-                aria-busy={loading}
-                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-800 disabled:cursor-not-allowed text-white text-xs font-bold tracking-widest rounded-xl transition-all duration-300 flex items-center justify-center gap-2"
-              >
-                {loading ? (
-                  <>
-                    <Spinner />
-                    SAVING ORDER…
-                  </>
-                ) : (
-                  "✓  I've Already Paid"
-                )}
-              </button>
-            </>
+                {/* Steps */}
+                <ol className="space-y-3.5 mb-7">
+                  {STEPS.map((step, i) => (
+                    <li key={step} className="flex gap-3 text-sm text-zinc-300 leading-relaxed">
+                      <span className="shrink-0 w-6 h-6 rounded-full bg-zinc-800 border border-zinc-700 text-gold-200 text-xs font-bold flex items-center justify-center mt-0.5">
+                        {i + 1}
+                      </span>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+
+                <div className="mt-auto">
+                  <button
+                    onClick={handleAlreadyPaid}
+                    disabled={loading}
+                    aria-busy={loading}
+                    className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-800 disabled:cursor-not-allowed text-white text-xs font-bold tracking-[0.2em] rounded-xl transition-all duration-300 flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-950/60"
+                  >
+                    {loading ? (
+                      <><Spinner /> SAVING ORDER…</>
+                    ) : (
+                      <><FiCheck className="text-base" /> I'VE PAID</>
+                    )}
+                  </button>
+                  <p className="text-zinc-500 text-[11px] text-center mt-3">
+                    Tap this only after your bank app shows the payment as successful.
+                  </p>
+                </div>
+              </div>
+            </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════════
-              SCREEN 3 — Payment Confirmed
-          ══════════════════════════════════════════════════════════════ */}
           {screen === 'confirmed' && (
-            <div className="flex flex-col items-center gap-4 py-6" aria-live="polite">
-              <div
-                className="w-16 h-16 rounded-full bg-emerald-950 border-2 border-emerald-500 flex items-center justify-center text-3xl text-emerald-400"
-                aria-hidden="true"
-              >
-                ✓
+            <div className="flex flex-col items-center gap-4 px-8 py-16 text-center" aria-live="polite">
+              <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/50 flex items-center justify-center text-4xl text-emerald-400 animate-pop-in" aria-hidden="true">
+                <FiCheck />
               </div>
-              <h2 className="text-white font-serif text-2xl">Thank you!</h2>
-              <p className="text-zinc-400 text-sm">
+              <h2 className="text-white font-serif text-3xl">Thank you!</h2>
+              <p className="text-zinc-400 text-sm max-w-xs">
                 Your order has been placed. We'll prepare it shortly.
               </p>
             </div>
           )}
-
         </div>
       </div>
     </>
