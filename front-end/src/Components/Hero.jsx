@@ -1,90 +1,102 @@
-import bgImage from '../assets/hero.png';
-import { useAuth } from '../context/AuthContext';
-import { useCookies } from '../context/CookieContext';
+import { FiArrowRight, FiClock, FiMapPin, FiPhone } from 'react-icons/fi';
+import bgImage from '../assets/ui/hero-pasta.webp';
+import { SITE, getOpenStatus, scrollToSection } from '../lib/site';
 
-const Hero = ({ onAuthRequired }) => {
-  const { isLoggedIn } = useAuth();
-  const { accepted } = useCookies();
-
-  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-
-  const handleBookClick = () => {
-    if (!accepted) { scrollTo('reservations'); return; }
-    if (!isLoggedIn) { onAuthRequired(); return; }
-    scrollTo('reservations');
-  };
+const Hero = () => {
+  const status = getOpenStatus();
 
   return (
-    <section id="home" className="relative h-screen w-full overflow-hidden">
-      {/* Background */}
-      <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105"
-        style={{ backgroundImage: `url(${bgImage})` }}
+    <section id="home" className="relative min-h-svh w-full overflow-hidden flex flex-col">
+      {/* Background photo */}
+      <img
+        src={bgImage}
+        alt=""
+        fetchPriority="high"
+        className="absolute inset-0 w-full h-full object-cover object-[70%_center] animate-slow-zoom"
       />
-      {/* Overlays */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/60 to-zinc-950" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/30 via-transparent to-black/30" />
+      {/* Overlays keep the text readable on any screen size */}
+      <div className="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-950/75 to-zinc-950/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-transparent to-zinc-950/60" />
 
       {/* Content */}
-      <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-6">
-        {/* Location badge */}
-        <div className="mb-8 animate-fade-in">
-          <span className="inline-flex items-center gap-2 px-5 py-1.5 text-emerald-300 text-xs tracking-[5px] font-medium border border-emerald-700/50 rounded-full backdrop-blur-sm bg-emerald-950/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            PHNOM PENH • CAMBODIA
-          </span>
-        </div>
+      <div className="relative z-10 flex-1 flex items-center">
+        <div className="max-w-7xl mx-auto w-full px-5 sm:px-6 pt-28 pb-16">
+          <div className="max-w-2xl">
+            <p
+              className="inline-flex items-center gap-3 text-gold-300 text-[11px] sm:text-xs tracking-[0.4em] font-semibold uppercase mb-7 animate-fade-up"
+            >
+              <span className="h-px w-10 bg-gold-400/70" />
+              {SITE.city}
+            </p>
 
-        {/* Heading */}
-        <div className="mb-6">
-          <h1 className="text-7xl md:text-8xl lg:text-9xl font-serif tracking-tighter text-white leading-none">
-            EMERALD
-          </h1>
-          <h2 className="text-6xl md:text-7xl lg:text-8xl font-serif tracking-tighter text-emerald-400 -mt-2 md:-mt-4">
-            BISTRO
-          </h2>
-        </div>
+            <h1
+              className="font-serif text-white leading-[0.95] tracking-tight text-6xl sm:text-7xl lg:text-8xl animate-fade-up"
+              style={{ animationDelay: '120ms' }}
+            >
+              Emerald
+              <span className="block italic font-normal text-emerald-400">Bistro</span>
+            </h1>
 
-        {/* Divider */}
-        <div className="flex items-center gap-4 mb-8">
-          <div className="h-px w-16 bg-gradient-to-r from-transparent to-emerald-500/60" />
-          <span className="text-emerald-400/60 text-xs tracking-[6px] font-light">EST. 2024</span>
-          <div className="h-px w-16 bg-gradient-to-l from-transparent to-emerald-500/60" />
-        </div>
+            <p
+              className="mt-8 max-w-lg text-lg sm:text-xl text-zinc-300 font-light leading-relaxed animate-fade-up"
+              style={{ animationDelay: '240ms' }}
+            >
+              Where timeless luxury meets{' '}
+              <span className="font-serif italic text-gold-200">unforgettable dining</span>. Order your
+              favourites online or reserve a table for the evening.
+            </p>
 
-        {/* Tagline */}
-        <p className="max-w-xl text-lg md:text-xl text-gray-300 font-light tracking-wide mb-12 leading-relaxed">
-          Where timeless luxury meets&nbsp;
-          <span className="text-emerald-300 italic">unforgettable dining</span>
-        </p>
-
-        {/* CTAs */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <button
-            onClick={handleBookClick}
-            className="group px-10 py-4 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold tracking-widest rounded-full transition-all duration-300 flex items-center justify-center gap-3 shadow-2xl shadow-emerald-950/60 hover:shadow-emerald-600/40 hover:-translate-y-0.5"
-          >
-            BOOK A TABLE
-            <span className="group-hover:translate-x-1 transition-transform duration-300">→</span>
-          </button>
-          <button
-            onClick={() => scrollTo('menu')}
-            className="px-10 py-4 border border-white/30 hover:border-emerald-400/70 text-white hover:text-emerald-300 text-sm font-bold tracking-widest rounded-full transition-all duration-300 backdrop-blur-sm hover:-translate-y-0.5"
-          >
-            VIEW MENU
-          </button>
+            <div
+              className="mt-10 flex flex-col sm:flex-row gap-4 animate-fade-up"
+              style={{ animationDelay: '360ms' }}
+            >
+              <button
+                onClick={() => scrollToSection('reservations')}
+                className="group px-9 py-4 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold tracking-[0.22em] rounded-full transition-all duration-300 flex items-center justify-center gap-3 shadow-2xl shadow-emerald-950/70 hover:-translate-y-0.5"
+              >
+                BOOK A TABLE
+                <FiArrowRight className="text-base group-hover:translate-x-1 transition-transform duration-300" />
+              </button>
+              <button
+                onClick={() => scrollToSection('menu')}
+                className="px-9 py-4 border border-white/30 hover:border-gold-300 text-white hover:text-gold-200 text-xs font-bold tracking-[0.22em] rounded-full transition-all duration-300 backdrop-blur-sm bg-white/5 hover:-translate-y-0.5"
+              >
+                VIEW MENU
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 text-emerald-400/50">
-        <span className="text-[10px] tracking-[4px] font-medium">SCROLL</span>
-        <div className="w-px h-12 bg-gradient-to-b from-emerald-400/50 to-transparent" />
-        <div className="w-1 h-1 rounded-full bg-emerald-400/50 animate-bounce" />
+      {/* Facts strip */}
+      <div className="relative z-10 border-t border-white/10 bg-zinc-950/60 backdrop-blur-md animate-fade-in" style={{ animationDelay: '600ms' }}>
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 text-sm">
+          <div className="flex items-center gap-3">
+            <FiClock className="text-gold-300 text-lg shrink-0" />
+            <div>
+              <p className="flex items-center gap-2 text-white font-medium">
+                <span className={`w-2 h-2 rounded-full ${status.open ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`} />
+                {status.label}
+              </p>
+              <p className="text-zinc-500 text-xs mt-0.5">Phnom Penh time</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <FiMapPin className="text-gold-300 text-lg shrink-0" />
+            <div>
+              <p className="text-white font-medium">Find us</p>
+              <p className="text-zinc-500 text-xs mt-0.5">{SITE.address}</p>
+            </div>
+          </div>
+          <a href={SITE.phoneHref} className="flex items-center gap-3 group">
+            <FiPhone className="text-gold-300 text-lg shrink-0" />
+            <div>
+              <p className="text-white font-medium group-hover:text-gold-200 transition-colors">{SITE.phone}</p>
+              <p className="text-zinc-500 text-xs mt-0.5">Call to book or order</p>
+            </div>
+          </a>
+        </div>
       </div>
-
-      {/* Bottom fade into bg */}
-      <div className="absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-zinc-950 to-transparent pointer-events-none" />
     </section>
   );
 };
