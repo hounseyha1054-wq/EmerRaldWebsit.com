@@ -77,17 +77,15 @@ const NotificationCard = ({ notification, onDismiss }) => {
   }, []);
 
   const translateClass = visible && !exiting
-    ? 'translate-x-0 opacity-100'
-    : exiting
-    ? 'translate-x-full opacity-0'
-    : 'translate-x-full opacity-0';
+    ? 'translate-y-0 opacity-100'
+    : '-translate-y-4 opacity-0';
 
   return (
     <div
       role="alert"
       aria-live="assertive"
       className={`
-        relative w-80 bg-zinc-900 border border-zinc-700/80 ${config.border}
+        relative w-[min(22rem,calc(100vw-2rem))] bg-zinc-900/95 backdrop-blur border border-zinc-700/80 ${config.border}
         border-l-4 rounded-2xl shadow-2xl shadow-black/50
         overflow-hidden
         transition-all duration-300 ease-in-out
@@ -109,7 +107,7 @@ const NotificationCard = ({ notification, onDismiss }) => {
       <button
         onClick={handleDismiss}
         aria-label="Dismiss notification"
-        className="absolute top-3 right-3 text-zinc-500 hover:text-white transition-colors text-base leading-none"
+        className="absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors text-base leading-none"
       >
         ×
       </button>
@@ -152,7 +150,7 @@ const NotificationContainer = () => {
   return (
     <div
       aria-label="Notifications"
-      className="fixed top-4 right-4 z-[500] flex flex-col gap-3 pointer-events-none"
+      className="fixed top-4 left-1/2 -translate-x-1/2 z-[500] flex flex-col items-center gap-3 pointer-events-none"
     >
       {notifications.map((n) => (
         <div key={n.id} className="pointer-events-auto">

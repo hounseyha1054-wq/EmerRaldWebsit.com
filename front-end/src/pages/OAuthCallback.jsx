@@ -65,9 +65,10 @@ const OAuthCallback = () => {
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-emerald-500 border-t-transparent" />
-        <p className="text-zinc-400 text-sm tracking-widest">SIGNING YOU IN...</p>
+      <div className="flex flex-col items-center gap-3 text-center px-6" role="status">
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-emerald-500 border-t-transparent" />
+        <p className="font-serif text-2xl text-white mt-2">Signing you in</p>
+        <p className="text-zinc-500 text-sm">One moment while we finish with Google…</p>
       </div>
     </div>
   );

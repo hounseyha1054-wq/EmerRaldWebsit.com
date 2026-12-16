@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { loginWithGoogle } from '../lib/appwrite';
 import { useNotification } from '../context/NotificationContext';
+import { FiChevronDown, FiEye, FiEyeOff, FiX } from 'react-icons/fi';
+import useOverlay from '../hooks/useOverlay';
+import Logo from './Logo';
 
 const AuthModal = ({ onClose }) => {
   const { login, register } = useAuth();
@@ -11,6 +14,8 @@ const AuthModal = ({ onClose }) => {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+
+  useOverlay(true, onClose);
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -50,35 +55,31 @@ const AuthModal = ({ onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center px-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[200] flex items-center justify-center px-4 py-6 bg-black/75 backdrop-blur-sm animate-fade-in overflow-y-auto"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="relative w-full max-w-md bg-zinc-900 rounded-3xl border border-zinc-800 shadow-2xl shadow-black/60 overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Sign in" className="relative w-full max-w-md my-auto bg-zinc-900 rounded-3xl border border-zinc-800 shadow-2xl shadow-black/60 overflow-hidden animate-pop-in">
 
         {/* Top accent */}
-        <div className="h-1 bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-600" />
+        <div className="h-1 bg-gradient-to-r from-emerald-600 via-gold-300 to-emerald-600" />
 
         <div className="p-8">
           {/* Close */}
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all text-sm"
+            className="absolute top-5 right-5 w-10 h-10 flex items-center justify-center rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all"
             aria-label="Close"
           >
-            ✕
+            <FiX />
           </button>
 
           {/* Logo */}
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-9 h-9 bg-emerald-600 rounded-full flex items-center justify-center text-white font-bold">E</div>
-            <div>
-              <p className="text-white font-serif tracking-wider leading-none text-lg">EMERALD</p>
-              <p className="text-[9px] text-emerald-400 tracking-[3px]">BISTRO</p>
-            </div>
+          <div className="mb-7">
+            <Logo />
           </div>
 
           {/* Heading */}
-          <h2 className="text-2xl font-serif text-white mb-1">Welcome</h2>
+          <h2 className="text-3xl font-serif text-white mb-1.5">Welcome</h2>
           <p className="text-zinc-500 text-sm mb-7">Sign in to order and make reservations.</p>
 
           {/* Google — primary */}
@@ -108,9 +109,11 @@ const AuthModal = ({ onClose }) => {
             <button
               type="button"
               onClick={() => setShowEmailForm((v) => !v)}
-              className="text-zinc-500 hover:text-zinc-300 text-xs transition-colors flex items-center gap-1"
+              aria-expanded={showEmailForm}
+              className="text-zinc-400 hover:text-white text-xs transition-colors flex items-center gap-1.5"
             >
-              {showEmailForm ? '↑ Hide email sign in' : '↓ Sign in with email instead'}
+              {showEmailForm ? 'Hide email sign in' : 'Sign in with email instead'}
+              <FiChevronDown className={`transition-transform ${showEmailForm ? 'rotate-180' : ''}`} />
             </button>
           </div>
 
@@ -120,7 +123,7 @@ const AuthModal = ({ onClose }) => {
               showEmailForm ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
             }`}
           >
-            <form onSubmit={handleSubmit} className="space-y-4 mt-5">
+            <form onSubmit={handleSubmit} className="space-y-4 mt-5" inert={!showEmailForm}>
               {mode === 'signup' && (
                 <div>
                   <label className="block text-xs font-bold tracking-widest text-zinc-400 uppercase mb-2">Full Name</label>
@@ -128,6 +131,8 @@ const AuthModal = ({ onClose }) => {
                     value={form.name}
                     onChange={update('name')}
                     type="text"
+                    autoComplete="name"
+                    aria-label="Full name"
                     placeholder="John Doe"
                     required={mode === 'signup'}
                     className={inputClass}
@@ -141,6 +146,8 @@ const AuthModal = ({ onClose }) => {
                   value={form.email}
                   onChange={update('email')}
                   type="email"
+                  autoComplete="email"
+                  aria-label="Email address"
                   placeholder="john@example.com"
                   required
                   className={inputClass}
@@ -154,6 +161,8 @@ const AuthModal = ({ onClose }) => {
                     value={form.password}
                     onChange={update('password')}
                     type={showPass ? 'text' : 'password'}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    aria-label="Password"
                     placeholder={mode === 'signup' ? 'At least 6 characters' : '••••••••'}
                     required
                     className={`${inputClass} pr-12`}
@@ -161,9 +170,10 @@ const AuthModal = ({ onClose }) => {
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors text-xs font-bold tracking-wide"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700 transition-colors flex items-center justify-center"
                   >
-                    {showPass ? 'HIDE' : 'SHOW'}
+                    {showPass ? <FiEyeOff /> : <FiEye />}
                   </button>
                 </div>
               </div>
