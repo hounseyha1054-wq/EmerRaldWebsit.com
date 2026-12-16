@@ -1,20 +1,40 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 export const CartContext = createContext();
 export const useCart = () => useContext(CartContext);
 
-const CartProvider = ({ children }) => {
-  const [items, setItems] = useState([]); // [{ product, qty }]
+/* The cart is kept in the browser so it survives a refresh. */
+const KEY = 'eb_cart';
 
-  const addItem = (product) => {
+const readCart = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    return Array.isArray(saved) ? saved.filter((i) => i?.product?._id && i.qty > 0) : [];
+  } catch {
+    return [];
+  }
+};
+
+const CartProvider = ({ children }) => {
+  const [items, setItems] = useState(readCart); // [{ product, qty }]
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch {
+      // storage full or unavailable — the cart still works for this visit
+    }
+  }, [items]);
+
+  const addItem = (product, qty = 1) => {
     setItems((prev) => {
       const existing = prev.find((i) => i.product._id === product._id);
       if (existing) {
         return prev.map((i) =>
-          i.product._id === product._id ? { ...i, qty: i.qty + 1 } : i
+          i.product._id === product._id ? { ...i, qty: i.qty + qty } : i
         );
       }
-      return [...prev, { product, qty: 1 }];
+      return [...prev, { product, qty }];
     });
   };
 

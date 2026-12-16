@@ -1,14 +1,16 @@
 import Hero from '../Components/Hero';
+import About from '../Components/About';
 import Menu from '../Components/Menu';
 import ReservationForm from '../Components/ReservationForm';
 
 const Homepage = ({ onAuthRequired }) => {
   return (
-    <div className="bg-zinc-950">
-      <Hero onAuthRequired={onAuthRequired} />
+    <main className="bg-zinc-950">
+      <Hero />
+      <About />
       <Menu onAuthRequired={onAuthRequired} />
       <ReservationForm onAuthRequired={onAuthRequired} />
-    </div>
+    </main>
   );
 };
 
