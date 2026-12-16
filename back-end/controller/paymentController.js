@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { isValidObjectId } from "mongoose";
 import Product from "../model/product.js";
 import Order from "../model/orderModel.js";
-import { notifyNewOrder } from "../config/telegram.js";
+import { notifyNewOrder, notifyOrderStarted } from "../config/telegram.js";
 
 const sandboxBaseUrl = "https://checkout-sandbox.payway.com.kh";
 const productionBaseUrl = "https://checkout.payway.com.kh";
@@ -510,4 +510,128 @@ const createPaymentQr = async (req, res) => {
   }
 };
 
-export { createPayment, paymentCallback, paymentStatus, createPaymentQr };
+/*
+ * ── Static KHQR orders ──────────────────────────────────────────────────────
+ * The site shows the restaurant's own fixed KHQR image, so these two handlers
+ * do not talk to ABA PayWay. They record the order and tell the owner on
+ * Telegram: once when the customer opens the QR code, and again when the
+ * customer says they have paid. Payment itself is checked by the owner.
+ */
+
+/** Look up the cart's products and build order lines with server-side prices. */
+const buildOrderItems = async (requestedItems) => {
+  const products = await Product.find({
+    _id: { $in: requestedItems.map((item) => item.productId) },
+  }).lean();
+  const productsById = new Map(
+    products.map((product) => [String(product._id), product]),
+  );
+  if (!requestedItems.every((item) => productsById.has(String(item.productId)))) {
+    return null;
+  }
+  return requestedItems.map(({ productId, quantity }) => {
+    const product = productsById.get(String(productId));
+    return {
+      product: product._id,
+      name: product.name,
+      unitPrice: Number(product.price),
+      quantity,
+    };
+  });
+};
+
+const startQrOrder = async (req, res) => {
+  try {
+    if (!validCart(req.body.items)) {
+      return res.status(400).json({
+        success: false,
+        message: "Your cart contains an invalid item or quantity.",
+      });
+    }
+
+    const orderItems = await buildOrderItems(req.body.items);
+    if (!orderItems) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more menu items are no longer available.",
+      });
+    }
+
+    const amount = Number(
+      orderItems
+        .reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+        .toFixed(2),
+    );
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: "The order total is invalid." });
+    }
+
+    const customer = req.body.customer || {};
+    const order = await Order.create({
+      transactionId: newTransactionId(),
+      customer: {
+        id: String(customer.id || ""),
+        name: String(customer.name || ""),
+        email: String(customer.email || ""),
+      },
+      items: orderItems,
+      amount,
+      currency: "USD",
+      payment: { type: "static_khqr", status: "awaiting_payment" },
+    });
+
+    await notifyOrderStarted(order);
+
+    return res
+      .status(201)
+      .json({ success: true, transactionId: order.transactionId, amount });
+  } catch (error) {
+    console.error("Unable to start QR order:", error.message);
+    return res
+      .status(500)
+      .json({ success: false, message: "Unable to start the order. Please try again." });
+  }
+};
+
+const confirmQrOrder = async (req, res) => {
+  try {
+    const transactionId = String(req.body.transactionId || "");
+    if (!/^\d{6,30}$/.test(transactionId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Order reference is missing." });
+    }
+
+    // Only the first confirmation changes the order, so pressing the button
+    // twice (or a retry) sends one alert, not several.
+    const order = await Order.findOneAndUpdate(
+      { transactionId, "payment.type": "static_khqr", "payment.status": "awaiting_payment" },
+      { $set: { "payment.status": "customer_confirmed" } },
+      { new: true },
+    );
+
+    if (order) {
+      await notifyNewOrder(order);
+      return res.json({ success: true });
+    }
+
+    const existing = await Order.exists({ transactionId, "payment.type": "static_khqr" });
+    return existing
+      ? res.json({ success: true })
+      : res.status(404).json({ success: false, message: "Order not found." });
+  } catch (error) {
+    console.error("Unable to confirm QR order:", error.message);
+    return res.status(500).json({ success: false });
+  }
+};
+
+export {
+  createPayment,
+  paymentCallback,
+  paymentStatus,
+  createPaymentQr,
+  startQrOrder,
+  confirmQrOrder,
+};

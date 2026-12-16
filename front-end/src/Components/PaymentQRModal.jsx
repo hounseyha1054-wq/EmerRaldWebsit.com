@@ -12,6 +12,10 @@ import { formatPrice } from '../lib/format';
  * their phone; on a phone they save the image and open it from the ABA app
  * (Scan → choose from gallery).
  *
+ * The order is saved as soon as the QR code is shown, so the restaurant is
+ * alerted even if the customer pays and closes the page without pressing
+ * "I've paid". Pressing it sends a second alert.
+ *
  * Props:
  *   open       {boolean}   Whether the modal is visible
  *   onClose    {function}  Called when the user dismisses the modal
@@ -51,6 +55,11 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
   const [copied, setCopied] = useState(false);
 
   const dialogRef = useRef(null);
+
+  // The order saved for the cart on screen: { key, request }, where `request`
+  // resolves to its transaction id (or null if saving failed). Kept in a ref
+  // so reopening the popup with the same cart does not save it twice.
+  const startedRef = useRef(null);
 
   // Stable refs so effect closures never go stale
   const onSuccessRef = useRef(onSuccess);
@@ -177,24 +186,58 @@ const PaymentQRModal = ({ open, onClose, items, total, customer, onSuccess }) =>
     }
   };
 
-  // ── "I've paid": record the order ────────────────────────────────────────
+  // ── Save the order when the QR code is shown ─────────────────────────────
+
+  const startOrder = useCallback((retryFailed = false) => {
+    const payload = {
+      items: items.map(({ product, qty }) => ({ productId: product._id, quantity: qty })),
+      customer,
+    };
+    const key = JSON.stringify(payload.items);
+    const started = startedRef.current;
+    // Reuse the saved order for this cart. A failed save is only retried on
+    // request, so a server that is down is not called again on every render.
+    if (started?.key === key && !(started.failed && retryFailed)) return started.request;
+
+    const request = axios
+      .post(`${Url_backend}/api/payment/qr-order/start`, payload)
+      .then((res) => res.data?.transactionId || null)
+      .catch((error) => {
+        console.error('Order save failed:', error?.message);
+        if (startedRef.current?.request === request) startedRef.current.failed = true;
+        return null;
+      });
+    startedRef.current = { key, request };
+    return request;
+  }, [items, customer]);
+
+  useEffect(() => {
+    if (open && items.length > 0) startOrder();
+  }, [open, items.length, startOrder]);
+
+  // ── "I've paid": tell the restaurant ─────────────────────────────────────
 
   const handleAlreadyPaid = async () => {
     setLoading(true);
     try {
-      await axios.post(`${Url_backend}/api/payment/create-qr`, {
-        items: items.map(({ product, qty }) => ({
-          productId: product._id,
-          quantity: qty,
-        })),
-        customer,
-      });
+      const transactionId = await startOrder(true);
+      if (transactionId) {
+        await axios.post(`${Url_backend}/api/payment/qr-order/confirm`, { transactionId });
+      } else {
+        // The order could not be saved when the QR opened (for example the
+        // server is still on an older version): record it the previous way.
+        await axios.post(`${Url_backend}/api/payment/create-qr`, {
+          items: items.map(({ product, qty }) => ({ productId: product._id, quantity: qty })),
+          customer,
+        });
+      }
     } catch (error) {
-      console.error('Order save failed:', error);
+      console.error('Order confirm failed:', error?.message);
       // We don't block the customer after they have paid — fall through
     } finally {
       setLoading(false);
     }
+    startedRef.current = null; // this order is finished
     setScreen('confirmed');
   };
 
