@@ -46,8 +46,22 @@ export const sendTelegramMessage = async (html) => {
   }
 };
 
-/** Text of the alert sent when a customer reports paying for an order. */
-export const formatOrderAlert = (order) => {
+const ALERTS = {
+  // The customer opened the QR code: the order exists but nothing is paid yet
+  started: {
+    title: "🕓 <b>Order started — {amount}</b>",
+    note: "The customer is looking at the ABA KHQR code. Not paid yet — watch your ABA app.",
+  },
+  // The customer pressed "I've paid"
+  confirmed: {
+    title: "✅ <b>Customer says paid — {amount}</b>",
+    note: "The customer says they paid by ABA KHQR. Please check your ABA app before preparing the order.",
+  },
+};
+
+/** Text of an order alert. `kind` is "started" or "confirmed". */
+export const formatOrderAlert = (order, kind = "confirmed") => {
+  const alert = ALERTS[kind] || ALERTS.confirmed;
   const lines = (order.items || []).map(
     (item) =>
       `• ${item.quantity} × ${escapeHtml(item.name)} — ${money(item.unitPrice * item.quantity)}`,
@@ -58,16 +72,20 @@ export const formatOrderAlert = (order) => {
     .join(" · ");
 
   return [
-    `🔔 <b>New order — ${money(order.amount)}</b>`,
+    alert.title.replace("{amount}", money(order.amount)),
     customer ? `👤 ${customer}` : "",
     "",
     ...lines,
     "",
     `Ref: <code>${escapeHtml(order.transactionId)}</code>`,
-    "The customer says they paid by ABA KHQR. Please check your ABA app before preparing the order.",
+    alert.note,
   ]
     .filter((line, i, all) => line !== "" || all[i - 1] !== "")
     .join("\n");
 };
 
-export const notifyNewOrder = (order) => sendTelegramMessage(formatOrderAlert(order));
+export const notifyOrderStarted = (order) =>
+  sendTelegramMessage(formatOrderAlert(order, "started"));
+
+export const notifyNewOrder = (order) =>
+  sendTelegramMessage(formatOrderAlert(order, "confirmed"));
