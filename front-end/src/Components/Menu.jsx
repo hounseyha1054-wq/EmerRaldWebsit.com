@@ -2,9 +2,12 @@ import { useContext, useState } from 'react';
 import { categoryItem } from '../assets/assets/assets';
 import { MenuContext } from '../context/Menucontext';
 import MenuDetailModal from './MenuDetailModal';
+import { optimizeImage } from '../lib/image';
 
 const Menu = ({ onAuthRequired }) => {
-  const { products } = useContext(MenuContext);
+  const { products, loading } = useContext(MenuContext);
+  // Nothing to show yet (first visit): draw placeholder cards while loading.
+  const showSkeleton = loading && products.length === 0;
   const [category, setCategory] = useState('All');
   const [selected, setSelected] = useState(null);
 
@@ -51,9 +54,21 @@ const Menu = ({ onAuthRequired }) => {
           </div>
 
           {/* Product grid */}
-          {filtered.length > 0 ? (
+          {showSkeleton ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" aria-busy="true" aria-label="Loading menu">
+              {[...Array(8)].map((_, i) => (
+                <div key={i} className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 animate-pulse">
+                  <div className="h-56 bg-zinc-800" />
+                  <div className="p-5">
+                    <div className="h-4 w-3/4 bg-zinc-800 rounded mb-4" />
+                    <div className="h-3 w-1/3 bg-zinc-800 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filtered.map((product) => (
+              {filtered.map((product, index) => (
                 <div
                   key={product._id}
                   className="group relative bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 hover:border-emerald-700/50 transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl hover:shadow-emerald-950/50 cursor-pointer"
@@ -62,8 +77,10 @@ const Menu = ({ onAuthRequired }) => {
                   {/* Image */}
                   <div className="relative h-56 overflow-hidden">
                     <img
-                      src={product.image}
+                      src={optimizeImage(product.image, 600)}
                       alt={product.name}
+                      loading={index < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/80 via-transparent to-transparent" />

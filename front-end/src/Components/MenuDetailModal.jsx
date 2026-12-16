@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCookies } from '../context/CookieContext';
 import { useCart } from '../context/CartContext';
 import { useNotification } from '../context/NotificationContext';
+import { optimizeImage } from '../lib/image';
 
 const MenuDetailModal = ({ product, onClose, onAuthRequired }) => {
   const { isLoggedIn } = useAuth();
@@ -49,7 +50,7 @@ const MenuDetailModal = ({ product, onClose, onAuthRequired }) => {
           {/* Image */}
           <div className="relative h-64 md:h-auto overflow-hidden">
             <img
-              src={product.image}
+              src={optimizeImage(product.image, 900)}
               alt={product.name}
               className="w-full h-full object-cover"
             />
