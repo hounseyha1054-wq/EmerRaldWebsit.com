@@ -3,25 +3,32 @@ import { createContext, useContext, useState } from 'react';
 export const CookieContext = createContext();
 export const useCookies = () => useContext(CookieContext);
 
+const KEY = 'eb_cookies';
+
 const CookieProvider = ({ children }) => {
-  const [accepted, setAccepted] = useState(
-    () => localStorage.getItem('eb_cookies') === 'accepted'
-  );
+  // 'accepted' | 'declined' | null (not answered yet)
+  const [choice, setChoice] = useState(() => localStorage.getItem(KEY));
 
   const accept = () => {
-    localStorage.setItem('eb_cookies', 'accepted');
-    setAccepted(true);
+    localStorage.setItem(KEY, 'accepted');
+    setChoice('accepted');
   };
 
   const decline = () => {
-    localStorage.setItem('eb_cookies', 'declined');
-    setAccepted(false);
+    localStorage.setItem(KEY, 'declined');
+    setChoice('declined');
   };
 
-  const pending = localStorage.getItem('eb_cookies') === null;
+  /* Forget the answer so the banner asks again (footer "Cookie preferences"). */
+  const reset = () => {
+    localStorage.removeItem(KEY);
+    setChoice(null);
+  };
 
   return (
-    <CookieContext.Provider value={{ accepted, accept, decline, pending }}>
+    <CookieContext.Provider
+      value={{ accepted: choice === 'accepted', pending: choice === null, accept, decline, reset }}
+    >
       {children}
     </CookieContext.Provider>
   );
