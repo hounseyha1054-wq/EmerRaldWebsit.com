@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "start": "node api/index.js",
-    "server": "nodemon api/index.js"
+    "server": "nodemon api/index.js",
+    "test": "node --test",
+    "agent:chat": "node scripts/agentChat.js",
+    "telegram:set-webhook": "node scripts/setTelegramWebhook.js"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.10.0",
     "cors": "^2.8.6",
