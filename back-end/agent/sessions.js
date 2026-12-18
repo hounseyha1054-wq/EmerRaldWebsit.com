@@ -14,8 +14,18 @@ import { runAgent, buildSystemPrompt, describeAgentError, userMessage } from "./
 const IDLE_LIMIT_MS = 30 * 60 * 1000; // a new conversation after 30 minutes of silence
 const MAX_MESSAGES = 60; // a new conversation when the history gets long
 const MAX_SESSIONS = 500;
+const TURN_LIMIT_MS = 100 * 1000; // longest we let one customer message take
 
 const sessions = new Map();
+
+/** Reject if `promise` takes longer than `ms`, so one slow turn cannot block the next. */
+const withTimeLimit = (promise, ms) => {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`The agent took longer than ${ms} ms.`)), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+};
 
 const getSession = (customerId) => {
   const now = Date.now();
@@ -56,19 +66,20 @@ export const chat = (customerId, text, overrides = {}) => {
   // this, two quick messages would both edit the same history at once.
   const turn = session.queue.then(async () => {
     const context = { customerId, events: [] };
-    const sizeBefore = session.messages.length;
-    session.messages.push(userMessage(text));
+    const { turnLimitMs = TURN_LIMIT_MS, ...agentOptions } = overrides;
+
+    // Work on a copy of the history and save it only when the turn succeeds.
+    // A turn that fails or is abandoned (too slow) leaves the saved
+    // conversation exactly as it was, so the next message still works.
+    const messages = [...session.messages, userMessage(text)];
     try {
-      const reply = await runAgent({
-        messages: session.messages,
-        system: session.system,
-        context,
-        ...overrides,
-      });
+      const reply = await withTimeLimit(
+        runAgent({ messages, system: session.system, context, ...agentOptions }),
+        turnLimitMs,
+      );
+      session.messages = messages;
       return { text: reply.text, events: context.events };
     } catch (error) {
-      // Remove the unfinished turn so the history stays valid for the next message.
-      session.messages.length = sizeBefore;
       return { text: describeAgentError(error), events: context.events };
     }
   });

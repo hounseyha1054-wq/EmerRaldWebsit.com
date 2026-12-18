@@ -4,6 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ApiError } from "@google/genai";
 import { runAgent } from "../agent/agent.js";
 import { chat, resetSession } from "../agent/sessions.js";
 import { TOOLS, executeTool } from "../agent/tools.js";
@@ -259,4 +260,79 @@ test("the command list is valid for Telegram", () => {
     assert.match(item.command, /^[a-z0-9_]{1,32}$/);
     assert.ok(item.description.length >= 1 && item.description.length <= 256);
   }
+});
+
+test("a turn that takes too long is abandoned and does not block the next message", async () => {
+  resetSession("test:slow");
+  let release;
+  const stuck = new Promise((resolve) => { release = resolve; });
+  const client = {
+    requests: 0,
+    models: {
+      generateContent: async () => {
+        client.requests += 1;
+        if (client.requests === 1) await stuck; // the first request hangs
+        return text("Hello again!");
+      },
+    },
+  };
+  const overrides = { client, execute: async () => ({}), turnLimitMs: 50 };
+
+  const slow = await chat("test:slow", "hi", overrides);
+  const next = await chat("test:slow", "hi", overrides);
+  release();
+
+  assert.match(slow.text, /not available/);
+  assert.equal(next.text, "Hello again!");
+});
+
+const busy = () => new ApiError({ status: 429, message: "rate limited" });
+
+test("retries a busy model after a tool has run, then answers", async () => {
+  const client = fakeClient([toolCall("call_1", "get_menu", {}), busy(), text("Here is the menu.")]);
+
+  const reply = await runAgent({
+    messages: [user("menu")],
+    system: "s",
+    context: { events: [] },
+    client,
+    execute: async () => ({ ok: true }),
+    retryWaitsMs: [0, 0],
+  });
+
+  assert.equal(reply.text, "Here is the menu.");
+  assert.equal(client.requests.length, 3);
+});
+
+test("tells the customer about a created order even when the model stays busy", async () => {
+  resetSession("test:busy");
+  const client = fakeClient([toolCall("call_1", "create_order", {}), busy(), busy(), busy(), text("Thanks!")]);
+  const execute = async (name, input, context) => {
+    context.events.push({ type: "order_created", reference: "123456", amount: 2.5 });
+    return { ok: true };
+  };
+  const overrides = { client, execute, retryWaitsMs: [0, 0] };
+
+  const reply = await chat("test:busy", "yes", overrides);
+  const next = await chat("test:busy", "ok", overrides);
+
+  assert.match(reply.text, /Reference: 123456/);
+  assert.ok(reply.text.includes("$2.50"));
+  assert.equal(reply.events.length, 1);
+  // The conversation was saved in a valid order, so the next message works.
+  assert.equal(next.text, "Thanks!");
+  assert.deepEqual(
+    client.requests[4].messages.map((message) => message.role),
+    ["user", "model", "user", "model", "user"],
+  );
+});
+
+test("does not retry when the first request fails, so nothing is done twice", async () => {
+  const client = fakeClient([busy(), text("never used")]);
+
+  await assert.rejects(
+    runAgent({ messages: [user("hi")], system: "s", context: { events: [] }, client, execute: async () => ({}), retryWaitsMs: [0] }),
+    ApiError,
+  );
+  assert.equal(client.requests.length, 1);
 });
