@@ -244,6 +244,7 @@ flowchart LR
 | `back-end/agent/tools.js` | The four tools: `get_menu`, `create_order`, `confirm_payment`, `make_reservation`. Each has a definition (sent to the model) and a handler (run on the server). |
 | `back-end/agent/agent.js` | The agent loop: ask the model, run the tools it requests, send the results back, repeat until it answers. |
 | `back-end/agent/sessions.js` | Conversation memory, one session per customer. |
+| `back-end/agent/commands.js` | The command menu shown when a customer types `/`: `/start`, `/menu`, `/order`, `/reserve`, `/help`. |
 | `back-end/route/telegramRouter.js` | Telegram webhook: receives messages, sends replies and the KHQR image. |
 
 **Safety rules built in**

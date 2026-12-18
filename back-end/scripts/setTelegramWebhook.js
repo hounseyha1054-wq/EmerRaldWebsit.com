@@ -1,5 +1,7 @@
 /**
- * Tell Telegram where to send customer messages. Run once after deploying:
+ * Tell Telegram where to send customer messages, and which commands to show
+ * when a customer types "/". Run once after deploying, and again whenever
+ * the command list in agent/commands.js changes:
  *
  *   npm run telegram:set-webhook
  *
@@ -7,6 +9,7 @@
  * (the public HTTPS address of this back end) in the environment.
  */
 import "dotenv/config";
+import { BOT_COMMANDS } from "../agent/commands.js";
 
 const { TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, PUBLIC_API_URL } = process.env;
 
@@ -30,6 +33,22 @@ const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/
   }),
 });
 const result = await response.json();
-
 console.log(result.ok ? `Webhook set to ${url}` : `Telegram refused: ${result.description}`);
-process.exit(result.ok ? 0 : 1);
+
+// The command menu shown when a customer types "/".
+const commandsResponse = await fetch(
+  `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands`,
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commands: BOT_COMMANDS }),
+  },
+);
+const commandsResult = await commandsResponse.json();
+console.log(
+  commandsResult.ok
+    ? `Command menu set: ${BOT_COMMANDS.map((item) => `/${item.command}`).join(" ")}`
+    : `Telegram refused the command menu: ${commandsResult.description}`,
+);
+
+process.exit(result.ok && commandsResult.ok ? 0 : 1);
