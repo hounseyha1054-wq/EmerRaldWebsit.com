@@ -221,3 +221,46 @@ npm run build
 cd ../back-end
 npm start
 ```
+
+---
+
+## AI Agent on Telegram
+
+Customers can chat with the restaurant's Telegram bot in Khmer or English to see the menu, place an order, or book a table. The bot is an **AI agent**: a Claude model reads each message and decides which back-end function ("tool") to call.
+
+```mermaid
+flowchart LR
+    C["Customer on Telegram"] -->|"message"| W["POST /api/telegram/webhook"]
+    W --> L["Agent loop (agent/agent.js)"]
+    L <-->|"conversation + tool list"| M["Claude API"]
+    L -->|"runs the tool the model asked for"| T["Tools (agent/tools.js)"]
+    T --> DB[("MongoDB")]
+    T -->|"order alert"| O["Owner on Telegram"]
+    L -->|"reply"| C
+```
+
+| File | Purpose |
+| :--- | :--- |
+| `back-end/agent/tools.js` | The four tools: `get_menu`, `create_order`, `confirm_payment`, `make_reservation`. Each has a definition (sent to the model) and a handler (run on the server). |
+| `back-end/agent/agent.js` | The agent loop: ask the model, run the tools it requests, send the results back, repeat until it answers. |
+| `back-end/agent/sessions.js` | Conversation memory, one session per customer. |
+| `back-end/route/telegramRouter.js` | Telegram webhook: receives messages, sends replies and the KHQR image. |
+
+**Safety rules built in**
+
+- Prices and totals are calculated on the server from MongoDB, with the same code as the website checkout. The model never sets a price.
+- The agent must show the full order and get a clear "yes" before it creates one.
+- The agent cannot mark an order as paid. It records "customer says paid" and the owner checks the ABA app.
+- A chat can only confirm its own orders. The webhook rejects requests without the Telegram secret, and each chat has an hourly message limit.
+
+**Try it in the terminal** (needs `MONGODB_URL` and `ANTHROPIC_API_KEY` in `back-end/.env`):
+
+```bash
+cd back-end
+npm install
+npm run agent:chat
+```
+
+**Connect it to Telegram:** set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` and (optional) `KHQR_IMAGE_URL` on the server, set `PUBLIC_API_URL` locally, then run `npm run telegram:set-webhook` once.
+
+**Tests** (no API key or database needed): `npm test`
