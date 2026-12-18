@@ -7,6 +7,7 @@ import UserRouter from '../route/userRouter.js'
 import ProductRouter from '../route/productRouter.js'
 import reservationRouter from '../route/reservationRouter.js'
 import paymentRouter from '../route/paymentRouter.js'
+import telegramRouter from '../route/telegramRouter.js'
  
 const app = express()
 const port = process.env.PORT||4000
@@ -32,6 +33,7 @@ app.use('/api/user',UserRouter)
 app.use('/api/product',ProductRouter)
 app.use('/api/reservation',reservationRouter)
 app.use('/api/payment', paymentRouter)
+app.use('/api/telegram', telegramRouter) // AI agent: customers chat with the bot
 
 app.listen(port,()=>{
     console.log(`server is runing port http://localhost:${port}`);
