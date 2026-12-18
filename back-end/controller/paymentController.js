@@ -634,4 +634,9 @@ export {
   createPaymentQr,
   startQrOrder,
   confirmQrOrder,
+  // Shared with the Telegram AI agent (agent/tools.js), so the website and the
+  // agent price and validate orders with the same code.
+  validCart,
+  buildOrderItems,
+  newTransactionId,
 };
