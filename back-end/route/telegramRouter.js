@@ -7,7 +7,7 @@
  * Environment variables:
  *   TELEGRAM_BOT_TOKEN       the bot (the same one that sends owner alerts)
  *   TELEGRAM_WEBHOOK_SECRET  a random string; proves a request is from Telegram
- *   ANTHROPIC_API_KEY        the Claude API key used by the agent
+ *   GEMINI_API_KEY           the Gemini API key used by the agent (free tier)
  *   KHQR_IMAGE_URL           optional: public URL of the restaurant's KHQR image
  *
  * Register the webhook once with:  npm run telegram:set-webhook
@@ -19,7 +19,7 @@ import { chat, resetSession } from "../agent/sessions.js";
 const telegramRouter = express.Router();
 
 const MAX_TEXT_LENGTH = 1000;
-const MESSAGES_PER_HOUR = 40; // per chat: each message costs API money
+const MESSAGES_PER_HOUR = 40; // per chat: the free API tier has a daily limit
 
 const WELCOME =
   "Hello! Welcome to Emerald Bistro. I can show you the menu, take your order, or book a table. What would you like?";
@@ -58,7 +58,7 @@ const sameSecret = (a, b) => {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
-// Simple per-chat limit, so one person cannot run up the API bill.
+// Simple per-chat limit, so one person cannot use up the free API quota.
 const usage = new Map();
 const overLimit = (chatId) => {
   const now = Date.now();

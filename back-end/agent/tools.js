@@ -2,7 +2,7 @@
  * Tools for the Emerald Bistro AI agent.
  *
  * A "tool" has two halves:
- *   1. A DEFINITION (name, description, input_schema) that is sent to Claude,
+ *   1. A DEFINITION (name, description, parameters) that is sent to the model,
  *      so the model knows the tool exists and what inputs it takes.
  *   2. A HANDLER: a normal JavaScript function that our server runs when the
  *      model asks for that tool.
@@ -21,15 +21,16 @@ import {
 } from "../controller/paymentController.js";
 import { notifyOrderStarted, notifyNewOrder } from "../config/telegram.js";
 
-/* ── 1. Definitions (what Claude sees) ─────────────────────────────────── */
+/* ── 1. Definitions (what the model sees) ──────────────────────────────── */
+
+// `parameters` is a JSON Schema: it tells the model which inputs a tool takes.
 
 export const TOOLS = [
   {
     name: "get_menu",
     description:
       "Get the restaurant's current menu from the database: each dish's id, name, category, price in USD and description. Call this before answering any question about dishes or prices and before creating an order, because only this tool knows the real menu.",
-    strict: true,
-    input_schema: {
+    parameters: {
       type: "object",
       properties: {},
       required: [],
@@ -40,8 +41,7 @@ export const TOOLS = [
     name: "create_order",
     description:
       "Create an order for the customer and alert the restaurant owner. Only call this after the customer has seen the full list of items with the total and clearly said yes. The server looks up the prices itself. Returns the order reference and the total to pay by ABA KHQR.",
-    strict: true,
-    input_schema: {
+    parameters: {
       type: "object",
       properties: {
         customer_name: {
@@ -73,8 +73,7 @@ export const TOOLS = [
     name: "confirm_payment",
     description:
       "Record that the customer says they have paid an order by ABA KHQR, and alert the owner to check it. This does not prove the payment: the owner checks the ABA app. Call it only when the customer says they have paid.",
-    strict: true,
-    input_schema: {
+    parameters: {
       type: "object",
       properties: {
         reference: {
@@ -90,8 +89,7 @@ export const TOOLS = [
     name: "make_reservation",
     description:
       "Book a table. Call this only when you have every field from the customer and they have confirmed the details.",
-    strict: true,
-    input_schema: {
+    parameters: {
       type: "object",
       properties: {
         name: { type: "string" },

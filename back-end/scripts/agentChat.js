@@ -4,7 +4,7 @@
  *   npm run agent:chat
  *
  * It uses the real menu in MongoDB and really creates orders, so use your
- * development database. Needs MONGODB_URL and ANTHROPIC_API_KEY in .env.
+ * development database. Needs MONGODB_URL and GEMINI_API_KEY in .env.
  */
 import "dotenv/config";
 import readline from "node:readline/promises";

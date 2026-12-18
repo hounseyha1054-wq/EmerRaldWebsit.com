@@ -226,13 +226,13 @@ npm start
 
 ## AI Agent on Telegram
 
-Customers can chat with the restaurant's Telegram bot in Khmer or English to see the menu, place an order, or book a table. The bot is an **AI agent**: a Claude model reads each message and decides which back-end function ("tool") to call.
+Customers can chat with the restaurant's Telegram bot in Khmer or English to see the menu, place an order, or book a table. The bot is an **AI agent**: a Google Gemini model (free tier of the Gemini API) reads each message and decides which back-end function ("tool") to call.
 
 ```mermaid
 flowchart LR
     C["Customer on Telegram"] -->|"message"| W["POST /api/telegram/webhook"]
     W --> L["Agent loop (agent/agent.js)"]
-    L <-->|"conversation + tool list"| M["Claude API"]
+    L <-->|"conversation + tool list"| M["Gemini API"]
     L -->|"runs the tool the model asked for"| T["Tools (agent/tools.js)"]
     T --> DB[("MongoDB")]
     T -->|"order alert"| O["Owner on Telegram"]
@@ -253,7 +253,7 @@ flowchart LR
 - The agent cannot mark an order as paid. It records "customer says paid" and the owner checks the ABA app.
 - A chat can only confirm its own orders. The webhook rejects requests without the Telegram secret, and each chat has an hourly message limit.
 
-**Try it in the terminal** (needs `MONGODB_URL` and `ANTHROPIC_API_KEY` in `back-end/.env`):
+**Try it in the terminal** (needs `MONGODB_URL` and a free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com) in `back-end/.env`):
 
 ```bash
 cd back-end
@@ -261,6 +261,6 @@ npm install
 npm run agent:chat
 ```
 
-**Connect it to Telegram:** set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` and (optional) `KHQR_IMAGE_URL` on the server, set `PUBLIC_API_URL` locally, then run `npm run telegram:set-webhook` once.
+**Connect it to Telegram:** set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `GEMINI_API_KEY` and (optional) `KHQR_IMAGE_URL` on the server, set `PUBLIC_API_URL` locally, then run `npm run telegram:set-webhook` once.
 
 **Tests** (no API key or database needed): `npm test`

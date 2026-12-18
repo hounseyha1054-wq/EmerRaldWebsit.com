@@ -1,7 +1,7 @@
 /**
  * Conversation memory for the agent.
  *
- * The Claude API does not remember earlier messages: every request must
+ * The Gemini API does not remember earlier messages: every request must
  * carry the whole conversation. So we keep one "session" per customer
  * (the list of messages so far) and send it again with each new message.
  *
@@ -9,7 +9,7 @@
  * long-running server (Render). They are lost on restart, and a serverless
  * host would need a database (MongoDB or Redis) instead.
  */
-import { runAgent, buildSystemPrompt, describeAgentError } from "./agent.js";
+import { runAgent, buildSystemPrompt, describeAgentError, userMessage } from "./agent.js";
 
 const IDLE_LIMIT_MS = 30 * 60 * 1000; // a new conversation after 30 minutes of silence
 const MAX_MESSAGES = 60; // a new conversation when the history gets long
@@ -57,7 +57,7 @@ export const chat = (customerId, text, overrides = {}) => {
   const turn = session.queue.then(async () => {
     const context = { customerId, events: [] };
     const sizeBefore = session.messages.length;
-    session.messages.push({ role: "user", content: text });
+    session.messages.push(userMessage(text));
     try {
       const reply = await runAgent({
         messages: session.messages,

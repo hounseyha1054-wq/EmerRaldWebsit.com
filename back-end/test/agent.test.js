@@ -1,5 +1,5 @@
 /**
- * Tests for the agent loop. They use a fake Claude client and fake tools, so
+ * Tests for the agent loop. They use a fake Gemini client and fake tools, so
  * they need no API key, no database and no internet:  npm test
  */
 import test from "node:test";
@@ -13,30 +13,40 @@ const fakeClient = (responses) => {
   const requests = [];
   return {
     requests,
-    beta: {
-      messages: {
-        create: async (request) => {
-          // Copy the messages: the agent keeps adding to the same array.
-          requests.push({ ...request, messages: structuredClone(request.messages) });
-          const next = responses.shift();
-          if (!next) throw new Error("The fake client has no more responses.");
-          if (next instanceof Error) throw next;
-          return next;
-        },
+    models: {
+      generateContent: async (request) => {
+        // Copy the messages: the agent keeps adding to the same array.
+        requests.push({ ...request, messages: structuredClone(request.contents) });
+        const next = responses.shift();
+        if (!next) throw new Error("The fake client has no more responses.");
+        if (next instanceof Error) throw next;
+        return next;
       },
     },
   };
 };
 
-const text = (value) => ({ stop_reason: "end_turn", content: [{ type: "text", text: value }] });
-const toolCall = (id, name, input) => ({
-  stop_reason: "tool_use",
-  content: [{ type: "tool_use", id, name, input }],
+/** A fake model answer with text only. */
+const text = (value) => ({
+  candidates: [{ content: { role: "model", parts: [{ text: value }] } }],
+  text: value,
+  functionCalls: undefined,
 });
+/** A fake model answer that asks for tools. Each call is [id, name, args]. */
+const toolCalls = (...calls) => {
+  const functionCalls = calls.map(([id, name, args]) => ({ id, name, args }));
+  return {
+    candidates: [{ content: { role: "model", parts: functionCalls.map((functionCall) => ({ functionCall })) } }],
+    text: undefined,
+    functionCalls,
+  };
+};
+const toolCall = (id, name, args) => toolCalls([id, name, args]);
+const user = (value) => ({ role: "user", parts: [{ text: value }] });
 
 test("answers directly when the model does not ask for a tool", async () => {
   const client = fakeClient([text("Hello!")]);
-  const messages = [{ role: "user", content: "hi" }];
+  const messages = [user("hi")];
 
   const reply = await runAgent({ messages, system: "s", context: {}, client, execute: async () => ({}) });
 
@@ -53,7 +63,7 @@ test("runs the requested tool and sends its result back to the model", async () 
     return { ok: true, dishes: [{ name: "Amok", price_usd: 6 }] };
   };
   const context = { customerId: "test:1", events: [] };
-  const messages = [{ role: "user", content: "menu?" }];
+  const messages = [user("menu?")];
 
   const reply = await runAgent({ messages, system: "s", context, client, execute });
 
@@ -64,15 +74,16 @@ test("runs the requested tool and sends its result back to the model", async () 
 
   // The second request must contain the model's tool request and our result.
   const secondRequest = client.requests[1].messages;
-  assert.equal(secondRequest[1].role, "assistant");
+  assert.equal(secondRequest[1].role, "model");
   assert.deepEqual(secondRequest[2], {
     role: "user",
-    content: [
+    parts: [
       {
-        type: "tool_result",
-        tool_use_id: "call_1",
-        content: JSON.stringify({ ok: true, dishes: [{ name: "Amok", price_usd: 6 }] }),
-        is_error: false,
+        functionResponse: {
+          id: "call_1",
+          name: "get_menu",
+          response: { ok: true, dishes: [{ name: "Amok", price_usd: 6 }] },
+        },
       },
     ],
   });
@@ -80,26 +91,20 @@ test("runs the requested tool and sends its result back to the model", async () 
 
 test("returns every tool result in one message when the model calls two tools", async () => {
   const client = fakeClient([
-    {
-      stop_reason: "tool_use",
-      content: [
-        { type: "tool_use", id: "a", name: "get_menu", input: {} },
-        { type: "tool_use", id: "b", name: "get_menu", input: {} },
-      ],
-    },
+    toolCalls(["a", "get_menu", {}], ["b", "get_menu", {}]),
     text("done"),
   ]);
-  const messages = [{ role: "user", content: "x" }];
+  const messages = [user("x")];
 
   await runAgent({ messages, system: "s", context: {}, client, execute: async () => ({ ok: true }) });
 
-  const results = client.requests[1].messages[2].content;
-  assert.deepEqual(results.map((result) => result.tool_use_id), ["a", "b"]);
+  const results = client.requests[1].messages[2].parts;
+  assert.deepEqual(results.map((result) => result.functionResponse.id), ["a", "b"]);
 });
 
-test("marks a failed tool as an error so the model can recover", async () => {
+test("sends a failed tool result back so the model can recover", async () => {
   const client = fakeClient([toolCall("call_1", "create_order", {}), text("Sorry, try again.")]);
-  const messages = [{ role: "user", content: "order" }];
+  const messages = [user("order")];
 
   await runAgent({
     messages,
@@ -109,7 +114,10 @@ test("marks a failed tool as an error so the model can recover", async () => {
     execute: async () => ({ ok: false, error: "Invalid items." }),
   });
 
-  assert.equal(client.requests[1].messages[2].content[0].is_error, true);
+  assert.deepEqual(client.requests[1].messages[2].parts[0].functionResponse.response, {
+    ok: false,
+    error: "Invalid items.",
+  });
 });
 
 test("stops after the step limit instead of looping forever", async () => {
@@ -117,7 +125,7 @@ test("stops after the step limit instead of looping forever", async () => {
   const client = fakeClient(endless);
 
   const reply = await runAgent({
-    messages: [{ role: "user", content: "x" }],
+    messages: [user("x")],
     system: "s",
     context: {},
     client,
@@ -129,11 +137,11 @@ test("stops after the step limit instead of looping forever", async () => {
   assert.match(reply.text, /trouble/);
 });
 
-test("gives a safe reply when the model refuses", async () => {
-  const client = fakeClient([{ stop_reason: "refusal", content: [] }]);
+test("gives a safe reply when the model returns nothing", async () => {
+  const client = fakeClient([{ candidates: [], promptFeedback: { blockReason: "SAFETY" } }]);
 
   const reply = await runAgent({
-    messages: [{ role: "user", content: "x" }],
+    messages: [user("x")],
     system: "s",
     context: {},
     client,
@@ -154,7 +162,7 @@ test("chat remembers earlier messages of the same customer", async () => {
   assert.equal(reply.text, "Your name is Dara.");
   assert.deepEqual(
     client.requests[1].messages.map((message) => message.role),
-    ["user", "assistant", "user"],
+    ["user", "model", "user"],
   );
 });
 
@@ -184,13 +192,12 @@ test("chat passes tool events (such as a new order) to the caller", async () => 
   assert.deepEqual(reply.events, [{ type: "order_created", reference: "123456", amount: 12 }]);
 });
 
-test("every tool definition has a strict, closed input schema", () => {
+test("every tool definition has a closed input schema with all fields required", () => {
   for (const tool of TOOLS) {
-    assert.equal(tool.strict, true, tool.name);
-    assert.equal(tool.input_schema.additionalProperties, false, tool.name);
+    assert.equal(tool.parameters.additionalProperties, false, tool.name);
     assert.deepEqual(
-      [...tool.input_schema.required].sort(),
-      Object.keys(tool.input_schema.properties).sort(),
+      [...tool.parameters.required].sort(),
+      Object.keys(tool.parameters.properties).sort(),
       tool.name,
     );
   }
