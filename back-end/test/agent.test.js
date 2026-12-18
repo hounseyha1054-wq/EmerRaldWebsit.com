@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { runAgent } from "../agent/agent.js";
 import { chat, resetSession } from "../agent/sessions.js";
 import { TOOLS, executeTool } from "../agent/tools.js";
+import { BOT_COMMANDS, WELCOME, resolveMessage } from "../agent/commands.js";
 
 /** A fake client that returns the given responses one after another. */
 const fakeClient = (responses) => {
@@ -234,4 +235,28 @@ test("executeTool rejects bad input before touching the database", async () => {
     false,
   );
   assert.deepEqual(context.events, []);
+});
+
+test("commands from the / menu are answered or passed to the agent", () => {
+  assert.deepEqual(resolveMessage("/start"), { reply: WELCOME, reset: true });
+  assert.deepEqual(resolveMessage("/menu"), { ask: "Show me the menu." });
+  assert.deepEqual(resolveMessage("/MENU@emerald_bot"), { ask: "Show me the menu." });
+  assert.deepEqual(resolveMessage("/order 2 Pepsi"), { ask: "I want to order food. 2 Pepsi" });
+  assert.deepEqual(resolveMessage("/reserve"), { ask: "I want to book a table." });
+  assert.ok(resolveMessage("/help").reply.includes("/menu"));
+  assert.equal(resolveMessage("/help").reset, false);
+  assert.match(resolveMessage("/nothing").reply, /don.t know that command/);
+});
+
+test("normal messages go to the agent unchanged", () => {
+  assert.deepEqual(resolveMessage("I want 2 Pepsi"), { ask: "I want 2 Pepsi" });
+  assert.deepEqual(resolveMessage("1/2 portion please"), { ask: "1/2 portion please" });
+});
+
+test("the command list is valid for Telegram", () => {
+  assert.deepEqual(BOT_COMMANDS.map((item) => item.command), ["start", "menu", "order", "reserve", "help"]);
+  for (const item of BOT_COMMANDS) {
+    assert.match(item.command, /^[a-z0-9_]{1,32}$/);
+    assert.ok(item.description.length >= 1 && item.description.length <= 256);
+  }
 });

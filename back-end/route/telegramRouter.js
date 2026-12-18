@@ -15,14 +15,12 @@
 import crypto from "crypto";
 import express from "express";
 import { chat, resetSession } from "../agent/sessions.js";
+import { resolveMessage } from "../agent/commands.js";
 
 const telegramRouter = express.Router();
 
 const MAX_TEXT_LENGTH = 1000;
 const MESSAGES_PER_HOUR = 40; // per chat: the free API tier has a daily limit
-
-const WELCOME =
-  "Hello! Welcome to Emerald Bistro. I can show you the menu, take your order, or book a table. What would you like?";
 
 /** Call a Telegram Bot API method. Never throws. */
 const callTelegram = async (method, body) => {
@@ -82,9 +80,11 @@ const handleMessage = async (message) => {
     await sendText(chatId, "Sorry, I can only read text messages for now.");
     return;
   }
-  if (text === "/start") {
-    resetSession(customerId);
-    await sendText(chatId, WELCOME);
+  // A command from the "/" menu, or a normal message? (agent/commands.js)
+  const action = resolveMessage(text);
+  if (action.reply) {
+    if (action.reset) resetSession(customerId);
+    await sendText(chatId, action.reply);
     return;
   }
   if (overLimit(chatId)) {
@@ -95,7 +95,7 @@ const handleMessage = async (message) => {
   // Show "typing…" in the chat while the agent works.
   await callTelegram("sendChatAction", { chat_id: chatId, action: "typing" });
 
-  const reply = await chat(customerId, text.slice(0, MAX_TEXT_LENGTH));
+  const reply = await chat(customerId, action.ask.slice(0, MAX_TEXT_LENGTH));
   await sendText(chatId, reply.text);
 
   // The agent created an order: show the restaurant's KHQR code to pay.
