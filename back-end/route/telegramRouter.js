@@ -14,6 +14,9 @@
  */
 import crypto from "crypto";
 import express from "express";
+import mongoose from "mongoose";
+import Product from "../model/product.js";
+import { MODEL, checkModel } from "../agent/agent.js";
 import { chat, resetSession } from "../agent/sessions.js";
 import { resolveMessage } from "../agent/commands.js";
 
@@ -130,6 +133,38 @@ telegramRouter.post("/webhook", (req, res) => {
 
   handleMessage(message).catch((error) => {
     console.error("Telegram agent failed:", error?.message || error);
+  });
+});
+
+/**
+ * Status page for the developer:  GET /api/telegram/status
+ * Needs the same secret header as the webhook. It makes one real request to
+ * Gemini and counts the dishes in the database, so it shows at once which
+ * part is broken when the bot does not answer. It never returns a secret.
+ */
+telegramRouter.get("/status", async (req, res) => {
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!secret || !sameSecret(req.get("x-telegram-bot-api-secret-token") || "", secret)) {
+    return res.status(401).json({ success: false });
+  }
+
+  let dishes = null;
+  try {
+    dishes = await Product.countDocuments().maxTimeMS(5000);
+  } catch (error) {
+    console.error("Status: database check failed:", error.message);
+  }
+
+  return res.json({
+    success: true,
+    configured: {
+      GEMINI_API_KEY: Boolean(process.env.GEMINI_API_KEY),
+      TELEGRAM_BOT_TOKEN: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+      KHQR_IMAGE_URL: Boolean(process.env.KHQR_IMAGE_URL),
+    },
+    model: MODEL,
+    database: { connected: mongoose.connection.readyState === 1, dishes },
+    gemini: process.env.GEMINI_API_KEY ? await checkModel() : { ok: false, error: "GEMINI_API_KEY is not set." },
   });
 });
 

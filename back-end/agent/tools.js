@@ -40,7 +40,7 @@ export const TOOLS = [
   {
     name: "create_order",
     description:
-      "Create an order for the customer and alert the restaurant owner. Only call this after the customer has seen the full list of items with the total and clearly said yes. The server looks up the prices itself. Returns the order reference and the total to pay by ABA KHQR.",
+      "Create an order for the customer and alert the restaurant owner. Only call this when your previous message showed the full list of items with the total and asked whether to place the order, and the customer answered yes. The server looks up the prices itself. Returns the order reference and the total to pay by ABA KHQR.",
     parameters: {
       type: "object",
       properties: {
@@ -72,7 +72,7 @@ export const TOOLS = [
   {
     name: "confirm_payment",
     description:
-      "Record that the customer says they have paid an order by ABA KHQR, and alert the owner to check it. This does not prove the payment: the owner checks the ABA app. Call it only when the customer says they have paid.",
+      "Record that the customer says they have paid an order by ABA KHQR, and alert the owner to check it. This does not prove the payment: the owner checks the ABA app. Call it only when the customer's message says they have paid or sent the money. A message such as yes, ok or thanks is not enough.",
     parameters: {
       type: "object",
       properties: {
